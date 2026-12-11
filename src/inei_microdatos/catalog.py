@@ -256,13 +256,32 @@ def filter_catalog(
     year_max: Optional[int] = None,
     period: Optional[str] = None,
     modules: Optional[Iterable[str | int]] = None,
+    raise_if_empty: bool = True,
 ) -> list[dict]:
-    """Filter catalog entries by survey name (or alias), year range, period, and/or modules."""
-    result = _filter_catalog_base(catalog, survey=survey, year_min=year_min, year_max=year_max, period=period)
+    """Filter catalog entries by survey name (or alias), year range, period, and/or modules.
+
+    Raises:
+        LookupError: If ``raise_if_empty`` is True and nothing matches.
+    """
+    result = _filter_catalog_base(
+        catalog, survey=survey, year_min=year_min, year_max=year_max, period=period
+    )
     if modules is not None:
         codes = {str(m) for m in modules}
         result = _only_modules(result, codes)
-    return [e for e in result if any(e["years"].values())]
+    result = [e for e in result if any(e["years"].values())]
+
+    if raise_if_empty and not result:
+        filters = {
+            "survey": survey,
+            "year_min": year_min,
+            "year_max": year_max,
+            "period": period,
+            "modules": list(modules) if modules is not None else None,
+        }
+        applied = {k: v for k, v in filters.items() if v is not None}
+        raise LookupError(f"No catalog entries match the filters: {applied}")
+    return result
 
 
 def _filter_catalog_base(
