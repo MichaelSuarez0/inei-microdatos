@@ -237,16 +237,28 @@ def catalog_stats(catalog: list[dict]) -> dict[str, int]:
 
 
 def _only_modules(entries: list[dict], codes: set[str]) -> list[dict]:
-    """Deja en el catálogo solo los módulos indicados."""
+    """Deja solo los módulos indicados, sin mutar los datos de entrada.
+
+    Descarta los periodos, años y encuestas que se quedan sin módulos.
+    """
+    result = []
     for entry in entries:
-        for year_data in entry["years"].values():
-            for period_data in year_data.values():
-                period_data["modules"] = [
+        years = {}
+        for year, year_data in entry["years"].items():
+            periods = {}
+            for period_label, period_data in year_data.items():
+                kept = [
                     mod
                     for mod in period_data["modules"]
                     if str(mod["module_code"]) in codes
                 ]
-    return entries
+                if kept:
+                    periods[period_label] = {**period_data, "modules": kept}
+            if periods:
+                years[year] = periods
+        if years:
+            result.append({**entry, "years": years})
+    return result
 
 
 def filter_catalog(
@@ -259,6 +271,9 @@ def filter_catalog(
     raise_if_empty: bool = True,
 ) -> list[dict]:
     """Filter catalog entries by survey name (or alias), year range, period, and/or modules.
+
+    When ``modules`` is given, only those modules are kept, and surveys, years
+    and periods left without modules are dropped.
 
     Raises:
         LookupError: If ``raise_if_empty`` is True and nothing matches.
